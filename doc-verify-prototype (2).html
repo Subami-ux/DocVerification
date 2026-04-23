@@ -1,0 +1,726 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>NyayaCheck — AI Document Verification</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Syne:wght@400;600;700;800&family=Instrument+Sans:ital,wght@0,300;0,400;0,500;0,600;1,400&display=swap" rel="stylesheet">
+<style>
+*,*::before,*::after{box-sizing:border-box;margin:0;padding:0}
+:root{
+  --ink:#0D1117;--ink-soft:#3D4552;--ink-muted:#7A8494;
+  --paper:#F4F2ED;--paper-warm:#EAE7DE;--paper-card:#FAFAF7;
+  --green:#1A6B47;--green-2:#2D9467;--green-bg:rgba(26,107,71,.09);--green-glow:rgba(26,107,71,.18);
+  --amber:#C47B18;--amber-bg:#FDF4E3;
+  --rose:#B83232;--rose-bg:#FBECEC;
+  --cobalt:#1B4FBF;--cobalt-bg:#EBF0FC;
+  --border:rgba(13,17,23,.10);--border-md:rgba(13,17,23,.16);
+  --sh-sm:0 1px 4px rgba(0,0,0,.06);
+  --sh-md:0 4px 16px rgba(0,0,0,.08);
+  --sh-lg:0 12px 40px rgba(0,0,0,.10);
+  --r:8px;--r-md:14px;--r-lg:20px;--r-xl:28px;
+  --ff:'Syne',sans-serif;--fb:'Instrument Sans',sans-serif;
+}
+html{font-size:16px}
+body{font-family:var(--fb);background:var(--paper);color:var(--ink);min-height:100vh;
+  background-image:radial-gradient(ellipse 70% 40% at 60% -10%,rgba(26,107,71,.08),transparent),
+                   radial-gradient(ellipse 50% 30% at 10% 80%,rgba(27,79,191,.05),transparent)}
+
+.shell{max-width:560px;margin:0 auto;padding:1.5rem 1rem 6rem}
+
+/* ── topbar ── */
+.topbar{display:flex;align-items:center;justify-content:space-between;margin-bottom:2rem}
+.brand{display:flex;align-items:center;gap:8px}
+.bmark{width:36px;height:36px;background:var(--ink);border-radius:10px;display:flex;
+  align-items:center;justify-content:center;font-family:var(--ff);font-weight:800;font-size:15px;color:var(--paper);letter-spacing:-1px}
+.bname{font-family:var(--ff);font-size:18px;font-weight:800;letter-spacing:-.05em}
+.bname span{color:var(--green-2)}
+.badge-ai{font-size:10px;font-weight:700;letter-spacing:.06em;text-transform:uppercase;
+  background:var(--green-bg);color:var(--green);border:1px solid var(--green-glow);
+  border-radius:20px;padding:3px 9px}
+
+/* ── API key setup ── */
+.api-setup{background:var(--ink);color:var(--paper);border-radius:var(--r-xl);padding:1.5rem;margin-bottom:1.5rem}
+.api-title{font-family:var(--ff);font-size:15px;font-weight:700;margin-bottom:.4rem;letter-spacing:-.02em}
+.api-sub{font-size:12px;opacity:.55;margin-bottom:.85rem;line-height:1.5}
+.api-row{display:flex;gap:8px}
+.api-input{flex:1;padding:10px 13px;border-radius:var(--r);border:1px solid rgba(255,255,255,.15);
+  background:rgba(255,255,255,.08);color:#fff;font-family:var(--fb);font-size:13px;outline:none}
+.api-input:focus{border-color:var(--green-2)}
+.api-input::placeholder{color:rgba(255,255,255,.3)}
+.api-save{padding:10px 16px;border-radius:var(--r);border:none;background:var(--green);color:#fff;
+  font-family:var(--fb);font-size:13px;font-weight:600;cursor:pointer;transition:background .2s;white-space:nowrap}
+.api-save:hover{background:var(--green-2)}
+.api-ok{display:flex;align-items:center;gap:6px;font-size:12px;color:rgba(255,255,255,.5);margin-top:.6rem}
+.api-ok.set{color:#5CDB95}
+
+/* ── scheme selector ── */
+.scheme-tabs{display:flex;gap:6px;flex-wrap:wrap;margin-bottom:1.5rem}
+.stab{padding:7px 14px;border-radius:20px;border:1.5px solid var(--border-md);font-size:12px;font-weight:600;
+  cursor:pointer;background:var(--paper-card);color:var(--ink-soft);font-family:var(--fb);transition:all .2s}
+.stab.on{background:var(--ink);color:var(--paper);border-color:var(--ink)}
+.stab-label{font-size:9px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-muted);margin-bottom:.6rem}
+
+/* ── criteria overview ── */
+.criteria-card{background:var(--paper-card);border:1px solid var(--border);border-radius:var(--r-lg);
+  padding:1.25rem;margin-bottom:1.5rem;box-shadow:var(--sh-sm)}
+.cc-title{font-family:var(--ff);font-size:14px;font-weight:700;letter-spacing:-.02em;margin-bottom:.85rem;
+  display:flex;align-items:center;gap:8px}
+.cc-scheme-badge{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;
+  padding:3px 8px;border-radius:20px;background:var(--green-bg);color:var(--green)}
+.criterion-row{display:flex;align-items:flex-start;gap:10px;padding:9px 0;border-bottom:1px solid var(--border)}
+.criterion-row:last-child{border-bottom:none}
+.cr-icon{width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;
+  font-size:13px;flex-shrink:0;margin-top:1px}
+.cr-icon-doc{background:var(--cobalt-bg)}
+.cr-icon-inc{background:var(--amber-bg)}
+.cr-icon-fam{background:var(--green-bg)}
+.cr-icon-occ{background:var(--rose-bg)}
+.cr-name{font-size:13px;font-weight:600;margin-bottom:2px}
+.cr-rule{font-size:12px;color:var(--ink-muted);line-height:1.45}
+.cr-status{margin-left:auto;flex-shrink:0;width:22px;height:22px;border-radius:50%;display:flex;
+  align-items:center;justify-content:center;font-size:11px;font-weight:700;border:2px solid var(--border-md)}
+.cr-status.pass{background:var(--green);border-color:var(--green);color:#fff}
+.cr-status.fail{background:var(--rose);border-color:var(--rose);color:#fff}
+.cr-status.pending{background:var(--paper-warm);color:var(--ink-muted)}
+.cr-status.checking{background:var(--amber-bg);border-color:var(--amber);animation:spin .8s linear infinite}
+@keyframes spin{to{transform:rotate(360deg)}}
+
+/* ── upload zone ── */
+.upload-section{margin-bottom:1.5rem}
+.upload-label{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-muted);margin-bottom:.6rem}
+.upload-grid{display:grid;grid-template-columns:1fr 1fr;gap:.75rem}
+.upload-slot{border:2px dashed var(--border-md);border-radius:var(--r-lg);padding:1.1rem;
+  text-align:center;cursor:pointer;transition:all .2s;background:var(--paper-card);position:relative;overflow:hidden}
+.upload-slot:hover{border-color:var(--green);background:var(--green-bg)}
+.upload-slot.has-file{border-style:solid;border-color:var(--green);background:rgba(26,107,71,.05)}
+.upload-slot.uploading{border-color:var(--amber);background:var(--amber-bg)}
+.us-icon{font-size:22px;margin-bottom:.4rem}
+.us-name{font-size:11px;font-weight:700;color:var(--ink-soft);margin-bottom:2px;line-height:1.3}
+.us-hint{font-size:10px;color:var(--ink-muted)}
+.us-file-name{font-size:10px;color:var(--green);font-weight:600;margin-top:4px;word-break:break-all}
+.us-check{position:absolute;top:6px;right:6px;width:18px;height:18px;border-radius:50%;
+  background:var(--green);color:#fff;font-size:9px;display:flex;align-items:center;justify-content:center;font-weight:700}
+input[type=file]{position:absolute;inset:0;opacity:0;cursor:pointer}
+
+/* ── verify button ── */
+.verify-btn{display:block;width:100%;padding:15px;border:none;border-radius:var(--r-md);
+  font-family:var(--ff);font-size:16px;font-weight:700;cursor:pointer;transition:all .25s;
+  letter-spacing:-.02em;position:relative;overflow:hidden}
+.verify-btn.ready{background:var(--ink);color:var(--paper)}
+.verify-btn.ready:hover{background:#1e2730;transform:translateY(-1px);box-shadow:var(--sh-lg)}
+.verify-btn.running{background:var(--amber);color:#fff;cursor:not-allowed}
+.verify-btn.disabled{background:var(--paper-warm);color:var(--ink-muted);cursor:not-allowed}
+.verify-btn .shimmer{position:absolute;top:0;left:-100%;width:100%;height:100%;
+  background:linear-gradient(90deg,transparent,rgba(255,255,255,.15),transparent);
+  animation:shimmer 1.5s infinite}
+@keyframes shimmer{to{left:100%}}
+
+/* ── result banner ── */
+.result-banner{border-radius:var(--r-xl);padding:1.5rem;margin-bottom:1.25rem;display:flex;
+  align-items:center;gap:14px;position:relative;overflow:hidden;margin-top:1.5rem}
+.rb-approved{background:linear-gradient(135deg,var(--green),#0A3D22)}
+.rb-rejected{background:linear-gradient(135deg,var(--rose),#6B1010)}
+.rb-partial{background:linear-gradient(135deg,var(--amber),#7A4B00)}
+.rb-icon{font-size:42px;flex-shrink:0}
+.rb-title{font-family:var(--ff);font-size:22px;font-weight:800;color:#fff;letter-spacing:-.04em;margin-bottom:3px}
+.rb-sub{font-size:13px;color:rgba(255,255,255,.75);line-height:1.5}
+.rb-deco{position:absolute;right:-30px;top:-30px;width:140px;height:140px;
+  background:rgba(255,255,255,.06);border-radius:50%}
+
+/* ── per-document results ── */
+.doc-results{margin-top:1rem}
+.dr-title{font-size:11px;font-weight:700;text-transform:uppercase;letter-spacing:.07em;color:var(--ink-muted);margin-bottom:.75rem}
+.doc-result-card{background:var(--paper-card);border:1px solid var(--border);border-radius:var(--r-lg);
+  padding:1rem 1.15rem;margin-bottom:.75rem;box-shadow:var(--sh-sm)}
+.drc-top{display:flex;align-items:center;gap:10px;margin-bottom:.6rem}
+.drc-icon{width:32px;height:32px;border-radius:9px;display:flex;align-items:center;justify-content:center;font-size:15px;flex-shrink:0}
+.drc-pass{background:rgba(26,107,71,.12)}
+.drc-fail{background:var(--rose-bg)}
+.drc-name{font-size:14px;font-weight:700;letter-spacing:-.01em}
+.drc-status{margin-left:auto;font-size:11px;font-weight:700;padding:3px 9px;border-radius:20px;text-transform:uppercase;letter-spacing:.05em}
+.drc-status.pass{background:var(--green-bg);color:var(--green)}
+.drc-status.fail{background:var(--rose-bg);color:var(--rose)}
+.drc-extracted{font-size:12px;color:var(--ink-soft);line-height:1.55;background:var(--paper-warm);
+  border-radius:var(--r);padding:8px 10px;border-left:3px solid var(--border-md)}
+.drc-extracted strong{color:var(--ink);font-weight:600}
+.drc-extracted.pass-line{border-left-color:var(--green)}
+.drc-extracted.fail-line{border-left-color:var(--rose)}
+.drc-reason{font-size:11.5px;color:var(--ink-muted);margin-top:.5rem;line-height:1.5;font-style:italic}
+
+/* ── progress log ── */
+.progress-log{background:var(--ink);border-radius:var(--r-lg);padding:1rem 1.15rem;margin-top:1rem;font-family:monospace}
+.pl-title{font-size:10px;font-weight:700;text-transform:uppercase;letter-spacing:.08em;color:rgba(255,255,255,.4);margin-bottom:.6rem}
+.pl-line{font-size:11px;color:rgba(255,255,255,.6);line-height:1.7;display:flex;align-items:flex-start;gap:7px}
+.pl-line.ok{color:#5CDB95}
+.pl-line.err{color:#FF8080}
+.pl-line.run{color:#FFD080}
+.pl-dot{flex-shrink:0;margin-top:3px}
+
+/* ── reset btn ── */
+.reset-btn{display:block;width:100%;padding:12px;border:1.5px solid var(--border-md);border-radius:var(--r-md);
+  background:transparent;color:var(--ink-soft);font-family:var(--fb);font-size:14px;font-weight:600;
+  cursor:pointer;text-align:center;margin-top:.75rem;transition:all .2s}
+.reset-btn:hover{background:var(--paper-warm);border-color:var(--ink-muted)}
+
+/* ── loading spinner ── */
+.spin-wrap{display:flex;align-items:center;gap:8px;color:var(--amber);font-size:13px;font-weight:600;margin:1rem 0}
+.spinner{width:18px;height:18px;border:2.5px solid var(--amber-bg);border-top-color:var(--amber);
+  border-radius:50%;animation:spin .7s linear infinite;flex-shrink:0}
+
+@media(max-width:480px){
+  .shell{padding:1rem .75rem 5rem}
+  .upload-grid{grid-template-columns:1fr}
+}
+</style>
+</head>
+<body>
+<div class="shell">
+
+  <!-- Topbar -->
+  <div class="topbar">
+    <div class="brand">
+      <div class="bmark">N</div>
+      <span class="bname">Nyaya<span>Check</span></span>
+    </div>
+    <span class="badge-ai">✦ AI Verification</span>
+  </div>
+
+  <!-- API Key -->
+  <div class="api-setup">
+    <div class="api-title">🔑 Connect Claude AI</div>
+    <div class="api-sub">Paste your Anthropic API key. It stays in your browser — never sent anywhere except Anthropic's API.</div>
+    <div class="api-row">
+      <input class="api-input" type="password" id="api-key-input" placeholder="sk-ant-api03-...">
+      <button class="api-save" onclick="saveKey()">Save</button>
+    </div>
+    <div class="api-ok" id="api-status">⬤ &nbsp;Not connected</div>
+  </div>
+
+  <!-- Scheme selector -->
+  <div class="stab-label">Select Scheme to Verify</div>
+  <div class="scheme-tabs" id="scheme-tabs"></div>
+
+  <!-- Criteria overview -->
+  <div class="criteria-card" id="criteria-card"></div>
+
+  <!-- Document uploads -->
+  <div class="upload-section">
+    <div class="upload-label">Upload Your Documents</div>
+    <div class="upload-grid" id="upload-grid"></div>
+  </div>
+
+  <!-- Verify button -->
+  <button class="verify-btn disabled" id="verify-btn" onclick="startVerification()">
+    Upload documents to verify
+  </button>
+
+  <!-- Result area -->
+  <div id="result-area"></div>
+
+</div>
+
+<script>
+// ═══════════════════════════════════════════════════════
+// SCHEME DEFINITIONS WITH CRITERIA
+// ═══════════════════════════════════════════════════════
+const SCHEMES = [
+  {
+    id:"pmk", name:"PM-Kisan", country:"🇮🇳", emoji:"🌾",
+    desc:"Agricultural income support for small farmers",
+    criteria:[
+      {id:"income", icon:"💰", cls:"cr-icon-inc", name:"Annual Income",
+       rule:"Annual income must be below ₹1,50,000",
+       check:(v)=>{ const n=extractNumber(v); return {pass:n>0&&n<150000, value:`₹${n.toLocaleString('en-IN')}`, reason:n>=150000?`Income ₹${n.toLocaleString('en-IN')} exceeds ₹1,50,000 limit`:`Income ₹${n.toLocaleString('en-IN')} is within limit`} },
+       docType:"Income Certificate"},
+      {id:"occupation", icon:"👨‍🌾", cls:"cr-icon-occ", name:"Occupation",
+       rule:"Applicant must be a farmer / agriculturalist",
+       check:(v)=>{ const isFarmer=/farm|agri|kisan|crop|cultivat/i.test(v); return {pass:isFarmer, value:isFarmer?"Farmer/Agriculturalist identified":"Occupation not confirmed as farmer", reason:isFarmer?"Farming occupation confirmed from document":"No farming-related occupation found"} },
+       docType:"Aadhaar Card / Farmer ID"},
+      {id:"land", icon:"🗺️", cls:"cr-icon-doc", name:"Land Ownership",
+       rule:"Must own or cultivate agricultural land",
+       check:(v)=>{ const hasLand=/land|acre|hectare|khasra|plot|survey|khata|field/i.test(v); return {pass:hasLand, value:hasLand?"Land record found":"No land record detected", reason:hasLand?"Agricultural land ownership/record found":"No land ownership evidence found"} },
+       docType:"Land Record / Khasra"},
+    ],
+    docs:["Income Certificate","Aadhaar Card","Land Record"]
+  },
+  {
+    id:"snap", name:"SNAP (US)", country:"🇺🇸", emoji:"🛒",
+    desc:"Monthly food assistance for low-income households",
+    criteria:[
+      {id:"income", icon:"💰", cls:"cr-icon-inc", name:"Household Income",
+       rule:"Gross monthly income ≤ 130% of federal poverty line (~$2,430/month for family of 4)",
+       check:(v)=>{ const n=extractNumber(v); const isMonthly=/(month|monthly)/i.test(v); const annual=isMonthly?n*12:n; return {pass:annual>0&&annual<29160, value:`$${n.toLocaleString()} ${isMonthly?"monthly":"annual"}`, reason:annual>=29160?`Income $${annual.toLocaleString()} exceeds $29,160 annual limit`:`Income $${annual.toLocaleString()} qualifies`} },
+       docType:"Income / Pay Stub"},
+      {id:"residency", icon:"🏠", cls:"cr-icon-doc", name:"State Residency",
+       rule:"Must be a US resident with verifiable state address",
+       check:(v)=>{ const hasAddr=/\b[A-Z]{2}\b.*\d{5}|\d{5}.*\b[A-Z]{2}\b|street|avenue|drive|lane|road|apt|unit|state|county/i.test(v); return {pass:hasAddr, value:hasAddr?"US address found":"No US address detected", reason:hasAddr?"Residency address verified":"No verifiable US address found"} },
+       docType:"Utility Bill / Lease"},
+      {id:"identity", icon:"🪪", cls:"cr-icon-doc", name:"Identity",
+       rule:"Valid government-issued photo ID required",
+       check:(v)=>{ const hasId=/license|passport|id card|identification|DOB|date of birth|\d{4}[-\/]\d{2}[-\/]\d{2}|born/i.test(v); return {pass:hasId, value:hasId?"ID document verified":"ID not confirmed", reason:hasId?"Valid identification document detected":"Could not verify identity document"} },
+       docType:"Government ID"},
+    ],
+    docs:["Pay Stub / Income Proof","Utility Bill","Government Photo ID"]
+  },
+  {
+    id:"ab", name:"Ayushman Bharat", country:"🇮🇳", emoji:"🏥",
+    desc:"Free health coverage up to ₹5 lakh per family",
+    criteria:[
+      {id:"income", icon:"💰", cls:"cr-icon-inc", name:"Family Income",
+       rule:"Annual household income must be below ₹2,50,000",
+       check:(v)=>{ const n=extractNumber(v); return {pass:n>0&&n<250000, value:`₹${n.toLocaleString('en-IN')}`, reason:n>=250000?`Income ₹${n.toLocaleString('en-IN')} exceeds ₹2,50,000 limit`:`Income ₹${n.toLocaleString('en-IN')} qualifies`} },
+       docType:"Income Certificate"},
+      {id:"family", icon:"👨‍👩‍👧‍👦", cls:"cr-icon-fam", name:"Family Size",
+       rule:"Family must have 3 or more members",
+       check:(v)=>{ const n=extractFamilySize(v); return {pass:n>=3, value:n>0?`${n} members`:"Family size not detected", reason:n>=3?`Family of ${n} qualifies`:n>0?`Family of ${n} does not meet 3-member minimum`:"Could not verify family size"} },
+       docType:"Ration Card"},
+      {id:"bpl", icon:"📋", cls:"cr-icon-doc", name:"BPL / EWS Status",
+       rule:"Must belong to BPL, EWS, or SECC-listed household",
+       check:(v)=>{ const hasBpl=/BPL|below poverty|EWS|economically weaker|SECC|ration card|AAY|antyodaya|priority household/i.test(v); return {pass:hasBpl, value:hasBpl?"BPL/EWS category confirmed":"Category not found", reason:hasBpl?"Eligible category (BPL/EWS) found in document":"No BPL/EWS/SECC mention found"} },
+       docType:"Ration Card / BPL Certificate"},
+    ],
+    docs:["Income Certificate","Ration Card","Aadhaar Card"]
+  },
+  {
+    id:"medicaid", name:"Medicaid (US)", country:"🇺🇸", emoji:"💊",
+    desc:"Free health coverage for very low-income individuals",
+    criteria:[
+      {id:"income", icon:"💰", cls:"cr-icon-inc", name:"Annual Income",
+       rule:"Annual income must be at or below $20,000 (individual)",
+       check:(v)=>{ const n=extractNumber(v); const isMonthly=/(month|monthly)/i.test(v); const annual=isMonthly?n*12:n; return {pass:annual>0&&annual<=20000, value:`$${n.toLocaleString()} ${isMonthly?"monthly":"annual"}`, reason:annual>20000?`Income $${annual.toLocaleString()} exceeds $20,000 limit`:`Income $${annual.toLocaleString()} qualifies`} },
+       docType:"Income / Pay Stub"},
+      {id:"citizenship", icon:"🗽", cls:"cr-icon-doc", name:"Citizenship / Legal Status",
+       rule:"Must be US citizen, national, or qualified immigrant",
+       check:(v)=>{ const ok=/citizen|national|permanent resident|green card|SSN|social security|immigration|naturalized/i.test(v); return {pass:ok, value:ok?"Legal status confirmed":"Status not confirmed", reason:ok?"Citizenship/legal status evidence found":"Could not verify citizenship or legal status"} },
+       docType:"Social Security Card / ID"},
+      {id:"residency", icon:"🏠", cls:"cr-icon-doc", name:"State Residency",
+       rule:"Must reside in the state where applying",
+       check:(v)=>{ const hasAddr=/\b[A-Z]{2}\b.*\d{5}|\d{5}|street|avenue|drive|lane|road|apt|unit/i.test(v); return {pass:hasAddr, value:hasAddr?"State address found":"No address detected", reason:hasAddr?"Residency confirmed":"No verifiable address found"} },
+       docType:"Utility Bill / Lease"},
+    ],
+    docs:["Pay Stub","Social Security Card","Utility Bill"]
+  },
+];
+
+// ═══════════════════════════════════════════════════════
+// STATE
+// ═══════════════════════════════════════════════════════
+let apiKey = localStorage.getItem("nc_api_key") || "";
+let selScheme = SCHEMES[0];
+let uploadedFiles = {};   // docType → {file, base64, name}
+let verifying = false;
+let verificationResults = null;
+
+// ═══════════════════════════════════════════════════════
+// HELPERS
+// ═══════════════════════════════════════════════════════
+function extractNumber(text){
+  // Find the most prominent number (income figure)
+  const matches = text.match(/[\d,]+(?:\.\d+)?/g) || [];
+  const nums = matches.map(m=>parseFloat(m.replace(/,/g,""))).filter(n=>n>100);
+  // Prefer numbers that look like income (not years)
+  const incomeNums = nums.filter(n=>n>1000&&n<10000000);
+  return incomeNums.length>0 ? Math.max(...incomeNums) : (nums.length>0 ? nums[0] : 0);
+}
+
+function extractFamilySize(text){
+  const patterns=[
+    /(\d+)\s*(?:members?|persons?|people|individuals?)/i,
+    /family\s+(?:of|size|members?)\s*:?\s*(\d+)/i,
+    /total\s+(?:members?|persons?)\s*:?\s*(\d+)/i,
+    /members?\s*:?\s*(\d+)/i,
+  ];
+  for(const p of patterns){
+    const m=text.match(p);
+    if(m) return parseInt(m[1]);
+  }
+  return 0;
+}
+
+function fileToBase64(file){
+  return new Promise((res,rej)=>{
+    const r=new FileReader();
+    r.onload=()=>res(r.result.split(",")[1]);
+    r.onerror=rej;
+    r.readAsDataURL(file);
+  });
+}
+
+function isImage(file){
+  return file.type.startsWith("image/");
+}
+
+function isPDF(file){
+  return file.type==="application/pdf";
+}
+
+// ═══════════════════════════════════════════════════════
+// API KEY
+// ═══════════════════════════════════════════════════════
+function saveKey(){
+  const val = document.getElementById("api-key-input").value.trim();
+  if(!val.startsWith("sk-ant")){ alert("Please enter a valid Anthropic API key starting with sk-ant"); return; }
+  apiKey = val;
+  localStorage.setItem("nc_api_key", val);
+  updateApiStatus();
+}
+
+function updateApiStatus(){
+  const el = document.getElementById("api-status");
+  if(apiKey){
+    el.className="api-ok set";
+    el.innerHTML=`⬤ &nbsp;Connected — key saved`;
+    document.getElementById("api-key-input").value = apiKey.slice(0,12)+"...";
+  } else {
+    el.className="api-ok";
+    el.innerHTML=`⬤ &nbsp;Not connected`;
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// RENDER FUNCTIONS
+// ═══════════════════════════════════════════════════════
+function renderSchemeTabs(){
+  const el = document.getElementById("scheme-tabs");
+  el.innerHTML = SCHEMES.map(s=>`
+    <button class="stab${s.id===selScheme.id?" on":""}" onclick="selectScheme('${s.id}')">
+      ${s.country} ${s.name}
+    </button>`).join("");
+}
+
+function renderCriteria(){
+  const el = document.getElementById("criteria-card");
+  el.innerHTML = `
+    <div class="cc-title">
+      ${selScheme.emoji} ${selScheme.name} — Eligibility Criteria
+      <span class="cc-scheme-badge">${selScheme.desc}</span>
+    </div>
+    ${selScheme.criteria.map(c=>{
+      const res = verificationResults?.find(r=>r.id===c.id);
+      let statusHtml = `<div class="cr-status pending">?</div>`;
+      if(res?.checking) statusHtml=`<div class="cr-status checking">◌</div>`;
+      else if(res?.pass===true) statusHtml=`<div class="cr-status pass">✓</div>`;
+      else if(res?.pass===false) statusHtml=`<div class="cr-status fail">✗</div>`;
+      return `<div class="criterion-row">
+        <div class="cr-icon ${c.cls}">${c.icon}</div>
+        <div style="flex:1">
+          <div class="cr-name">${c.name}</div>
+          <div class="cr-rule">${c.rule}</div>
+          <div style="font-size:11px;color:var(--cobalt);margin-top:3px;font-weight:600">📄 ${c.docType}</div>
+        </div>
+        ${statusHtml}
+      </div>`;
+    }).join("")}`;
+}
+
+function renderUploadGrid(){
+  const el = document.getElementById("upload-grid");
+  el.innerHTML = selScheme.docs.map((docName,i)=>{
+    const f = uploadedFiles[docName];
+    return `<label class="upload-slot${f?" has-file":""}">
+      <input type="file" accept="image/*,application/pdf" onchange="handleUpload(event,'${docName}')">
+      <div class="us-icon">${f?"📄":"⬆️"}</div>
+      <div class="us-name">${docName}</div>
+      <div class="us-hint">${f?"Uploaded":"JPG, PNG or PDF"}</div>
+      ${f?`<div class="us-file-name">${f.name.slice(0,22)}${f.name.length>22?"...":""}</div>`:""}
+      ${f?`<div class="us-check">✓</div>`:""}
+    </label>`;
+  }).join("");
+  updateVerifyBtn();
+}
+
+function updateVerifyBtn(){
+  const btn = document.getElementById("verify-btn");
+  const uploadedCount = selScheme.docs.filter(d=>uploadedFiles[d]).length;
+  const total = selScheme.docs.length;
+  if(!apiKey){
+    btn.className="verify-btn disabled";
+    btn.innerHTML="Enter API key first";
+    btn.disabled=true;
+  } else if(verifying){
+    btn.className="verify-btn running";
+    btn.innerHTML=`<span class="shimmer"></span>🔍 Verifying documents with AI...`;
+    btn.disabled=true;
+  } else if(uploadedCount===0){
+    btn.className="verify-btn disabled";
+    btn.innerHTML="Upload documents to verify";
+    btn.disabled=true;
+  } else {
+    btn.className="verify-btn ready";
+    btn.innerHTML=`✦ Verify ${uploadedCount}/${total} documents with AI`;
+    btn.disabled=false;
+  }
+}
+
+// ═══════════════════════════════════════════════════════
+// UPLOAD HANDLER
+// ═══════════════════════════════════════════════════════
+async function handleUpload(event, docName){
+  const file = event.target.files[0];
+  if(!file) return;
+  const base64 = await fileToBase64(file);
+  uploadedFiles[docName] = { file, base64, name:file.name, type:file.type };
+  verificationResults = null;
+  document.getElementById("result-area").innerHTML="";
+  renderUploadGrid();
+  renderCriteria();
+}
+
+// ═══════════════════════════════════════════════════════
+// SCHEME SELECTION
+// ═══════════════════════════════════════════════════════
+function selectScheme(id){
+  selScheme = SCHEMES.find(s=>s.id===id);
+  uploadedFiles = {};
+  verificationResults = null;
+  document.getElementById("result-area").innerHTML="";
+  renderSchemeTabs();
+  renderCriteria();
+  renderUploadGrid();
+}
+
+// ═══════════════════════════════════════════════════════
+// MAIN VERIFICATION
+// ═══════════════════════════════════════════════════════
+async function startVerification(){
+  if(verifying || !apiKey) return;
+  const uploadedDocs = selScheme.docs.filter(d=>uploadedFiles[d]);
+  if(uploadedDocs.length===0) return;
+
+  verifying = true;
+  verificationResults = selScheme.criteria.map(c=>({...c, checking:true, pass:null, extracted:null, reason:null}));
+  updateVerifyBtn();
+  renderCriteria();
+
+  const resultEl = document.getElementById("result-area");
+  resultEl.innerHTML = `
+    <div class="progress-log" id="prog-log">
+      <div class="pl-title">▶ Verification Log</div>
+      <div id="log-lines"></div>
+    </div>`;
+
+  const log = (msg, type="run") => {
+    const el = document.getElementById("log-lines");
+    if(!el) return;
+    const dot = type==="ok"?"●":type==="err"?"●":"◌";
+    el.innerHTML += `<div class="pl-line ${type}"><span class="pl-dot">${dot}</span>${msg}</div>`;
+  };
+
+  log(`Starting AI verification for ${selScheme.name}...`);
+  log(`${uploadedDocs.length} document(s) uploaded`);
+
+  // Step 1: Extract text from each document via Claude Vision
+  const extractedTexts = {};
+
+  for(const docName of uploadedDocs){
+    const docFile = uploadedFiles[docName];
+    log(`Reading "${docName}"...`);
+    try {
+      const text = await extractDocumentText(docFile, docName);
+      extractedTexts[docName] = text;
+      log(`✓ "${docName}" extracted (${text.length} chars)`, "ok");
+    } catch(e){
+      log(`✗ Failed to read "${docName}": ${e.message}`, "err");
+      extractedTexts[docName] = "";
+    }
+  }
+
+  // Step 2: Run criteria checks
+  log(`Running eligibility checks...`);
+  const allText = Object.values(extractedTexts).join("\n\n");
+  const results = [];
+
+  for(const criterion of selScheme.criteria){
+    // Find the most relevant document for this criterion
+    const relevantDoc = Object.entries(extractedTexts)
+      .sort((a,b)=>relevanceScore(b[1],criterion)-relevanceScore(a[1],criterion))[0];
+    const textToCheck = relevantDoc?.[1] || allText;
+
+    const result = criterion.check(textToCheck);
+    results.push({
+      id:criterion.id, name:criterion.name, icon:criterion.icon,
+      emoji:selScheme.emoji, docType:criterion.docType,
+      pass:result.pass, extracted:result.value, reason:result.reason,
+      rawText:textToCheck.slice(0,300),
+      checking:false
+    });
+
+    if(result.pass){
+      log(`✓ ${criterion.name}: ${result.value}`, "ok");
+    } else {
+      log(`✗ ${criterion.name}: ${result.value}`, "err");
+    }
+
+    verificationResults = results.concat(
+      selScheme.criteria.slice(results.length).map(c=>({...c,checking:true,pass:null}))
+    );
+    renderCriteria();
+    await sleep(300);
+  }
+
+  verificationResults = results;
+  verifying = false;
+  renderCriteria();
+  updateVerifyBtn();
+
+  // Step 3: Show final result
+  const passed = results.filter(r=>r.pass).length;
+  const failed = results.filter(r=>!r.pass).length;
+  const allPass = failed===0;
+  const allFail = passed===0;
+
+  log(`Verification complete: ${passed} passed, ${failed} failed`, passed>failed?"ok":"err");
+
+  const bannerClass = allPass?"rb-approved":allFail?"rb-rejected":"rb-partial";
+  const bannerIcon = allPass?"✅":allFail?"❌":"⚠️";
+  const bannerTitle = allPass?"ELIGIBLE — Approved":allFail?"NOT ELIGIBLE — Rejected":"PARTIALLY ELIGIBLE";
+  const bannerSub = allPass
+    ? `All ${passed} criteria verified. You may proceed with your ${selScheme.name} application.`
+    : allFail
+    ? `${failed} of ${results.length} criteria failed. Application cannot proceed at this time.`
+    : `${passed} of ${results.length} criteria passed. Please resolve the ${failed} failed item(s).`;
+
+  resultEl.innerHTML = `
+    <div class="result-banner ${bannerClass}">
+      <div class="rb-deco"></div>
+      <div class="rb-icon">${bannerIcon}</div>
+      <div>
+        <div class="rb-title">${bannerTitle}</div>
+        <div class="rb-sub">${bannerSub}</div>
+      </div>
+    </div>
+    <div class="doc-results">
+      <div class="dr-title">Detailed Verification Results</div>
+      ${results.map(r=>`
+      <div class="doc-result-card">
+        <div class="drc-top">
+          <div class="drc-icon ${r.pass?"drc-pass":"drc-fail"}">${r.icon}</div>
+          <div class="drc-name">${r.name}</div>
+          <div class="drc-status ${r.pass?"pass":"fail"}">${r.pass?"✓ Pass":"✗ Fail"}</div>
+        </div>
+        <div class="drc-extracted ${r.pass?"pass-line":"fail-line"}">
+          <strong>Extracted value:</strong> ${r.extracted}
+        </div>
+        <div class="drc-reason">${r.reason}</div>
+      </div>`).join("")}
+    </div>
+    <button class="reset-btn" onclick="resetVerification()">↩ Verify Another Applicant</button>`;
+}
+
+// relevance score: how relevant is a text block for a given criterion
+function relevanceScore(text, criterion){
+  const keywords = {
+    income:["income","salary","earning","annual","wage","rupee","dollar","rs\\.","inr","usd"],
+    occupation:["occupation","farmer","agri","kisan","employed","work","profession","designation"],
+    land:["land","acre","hectare","khasra","plot","survey","khata"],
+    family:["member","family","dependent","person","household"],
+    bpl:["bpl","below poverty","ews","secc","ration","antyodaya"],
+    residency:["address","resident","street","city","state","zip","pin"],
+    identity:["dob","date of birth","born","license","passport","id"],
+    citizenship:["citizen","national","ssn","social security","immigration","green card"],
+  };
+  const kws = keywords[criterion.id] || [];
+  return kws.filter(k=>new RegExp(k,"i").test(text)).length;
+}
+
+// ═══════════════════════════════════════════════════════
+// CLAUDE API CALL — Document Text Extraction
+// ═══════════════════════════════════════════════════════
+async function extractDocumentText(docFile, docName){
+  if(!apiKey) throw new Error("No API key");
+
+  // Build message content
+  let content = [];
+
+  if(isImage(docFile.file)){
+    // Send as image
+    const mediaType = docFile.type;
+    content = [
+      {
+        type:"image",
+        source:{ type:"base64", media_type:mediaType, data:docFile.base64 }
+      },
+      {
+        type:"text",
+        text:`This is a "${docName}" document for a government welfare scheme eligibility check. 
+Please extract ALL text visible in this document, especially:
+- Any income/salary/earning amounts (numbers with currency symbols)
+- Occupation or profession
+- Family size or number of members
+- Any BPL/EWS/poverty category mentions
+- Address or residency information
+- Name, date of birth, ID numbers
+- Land ownership or area details
+
+Return ONLY the extracted raw text from the document. Do not add commentary.`
+      }
+    ];
+  } else if(isPDF(docFile.file)){
+    // For PDF send as document
+    content = [
+      {
+        type:"document",
+        source:{ type:"base64", media_type:"application/pdf", data:docFile.base64 }
+      },
+      {
+        type:"text",
+        text:`This is a "${docName}" document for a government welfare scheme eligibility check.
+Please extract ALL text content from this PDF, especially:
+- Income/salary amounts with numbers and currency
+- Occupation or profession
+- Family size or members count
+- BPL/EWS/poverty category status
+- Address and residency
+- Name and date of birth
+- Land or property details
+
+Return ONLY the extracted text. No commentary.`
+      }
+    ];
+  } else {
+    throw new Error("Unsupported file type");
+  }
+
+  const resp = await fetch("https://api.anthropic.com/v1/messages", {
+    method:"POST",
+    headers:{ "Content-Type":"application/json", "x-api-key":apiKey, "anthropic-version":"2023-06-01", "anthropic-dangerous-direct-browser-access":"true" },
+    body:JSON.stringify({
+      model:"claude-opus-4-5",
+      max_tokens:1000,
+      messages:[{ role:"user", content }]
+    })
+  });
+
+  if(!resp.ok){
+    const err = await resp.json().catch(()=>({}));
+    throw new Error(err?.error?.message || `API error ${resp.status}`);
+  }
+
+  const data = await resp.json();
+  const text = data.content.map(c=>c.text||"").join("");
+  return text;
+}
+
+function sleep(ms){ return new Promise(r=>setTimeout(r,ms)); }
+
+function resetVerification(){
+  uploadedFiles={};
+  verificationResults=null;
+  document.getElementById("result-area").innerHTML="";
+  renderUploadGrid();
+  renderCriteria();
+  updateVerifyBtn();
+}
+
+// ═══════════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════════
+updateApiStatus();
+renderSchemeTabs();
+renderCriteria();
+renderUploadGrid();
+</script>
+</body>
+</html>
